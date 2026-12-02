@@ -7,7 +7,12 @@
 </head>
 <body>
   <h1>Fine Tune blocking</h1>
-  <p class="hint"><em id="list_type"></em>: <span id="tune_hint">Uncheck a source to block it even if the domain is allowed.</span> Reload the page to apply changes.</p>
+  <p class="page-url"><strong>Page:</strong> <span id="page_url"></span></p>
+  <p class="actions">
+    <button id="copy_page" type="button">Copy page URL</button>
+    <button id="refresh_page" type="button">Reload page</button>
+  </p>
+  <p class="hint"><em id="list_type"></em>: <span id="tune_hint">Uncheck a source to block it even if the domain is allowed.</span></p>
   <table id="sources-table">
     <thead>
       <tr><th id="action_head">Block</th><th>Source URL</th><th>Copy</th></tr>

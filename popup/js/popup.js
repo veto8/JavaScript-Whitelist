@@ -24,6 +24,9 @@ function set_host_list()
   chrome.tabs.query({active: true, currentWindow: true}, function(tabsArr){
     if (!tabsArr || tabsArr.length === 0) return;
     var tid = tabsArr[0].id;
+    var pageUrl = tabsArr[0].url || '';
+    document.getElementById('page_url').textContent = pageUrl;
+    document.getElementById('page_url').title = pageUrl;
     var tabData = bg.tabs && bg.tabs[tid];
     var scripts = (tabData && tabData.scripts) ? tabData.scripts.slice() : [];
     var allowed = (tabData && typeof tabData.whitelist === 'boolean') ? tabData.whitelist : bg.main.is_allowed(host_of(tabsArr[0].url));
@@ -108,6 +111,19 @@ function set_host_list()
   });
 }
 document.addEventListener('DOMContentLoaded', set_host_list);
+document.addEventListener('DOMContentLoaded', function(){
+  document.getElementById('copy_page').addEventListener('click', function(){
+    copy_text(document.getElementById('page_url').textContent, this);
+  });
+  document.getElementById('refresh_page').addEventListener('click', function(){
+    chrome.tabs.query({active: true, currentWindow: true}, function(tabsArr){
+      if (tabsArr && tabsArr[0])
+      {
+        chrome.tabs.reload(tabsArr[0].id);
+      }
+    });
+  });
+});
 
 function copy_text(text, button)
 {
