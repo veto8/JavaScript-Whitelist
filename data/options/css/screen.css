@@ -6,6 +6,13 @@ body {
   max-width: 960px;
   color: #1a1a1a;
   background: #f4f4f4;
+  user-select: text;
+  -moz-user-select: text;
+}
+
+td, th, .hint, p, h2, label, span, div {
+  user-select: text;
+  -moz-user-select: text;
 }
 
 h2 {

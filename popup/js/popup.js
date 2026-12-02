@@ -38,7 +38,7 @@ function set_host_list()
 
     if (allowed)
     {
-      actionHead.textContent = 'Block';
+      actionHead.textContent = 'Allow';
       tuneHint.textContent = 'Site is allowed. Uncheck a source to block that individual script or frame.';
     }
     else
@@ -54,44 +54,68 @@ function set_host_list()
     }
     emptyEl.style.display = 'none';
 
-    var fineBlocked = (bg.main && bg.main.fine_blocked_urls) ? bg.main.fine_blocked_urls : [];
-    var blockedSet = {};
-    fineBlocked.forEach(function(u){ blockedSet[u] = true; });
-    var fineAllowed = (bg.main && bg.main.fine_allowed_urls) ? bg.main.fine_allowed_urls : [];
-    var allowedSet = {};
-    fineAllowed.forEach(function(u){ allowedSet[u] = true; });
+    var pageHost = host_of(pageUrl);
+    var fineBlocks = (bg.main && bg.main.fine_blocks) ? bg.main.fine_blocks : {};
+    var fineAllows = (bg.main && bg.main.fine_allows) ? bg.main.fine_allows : {};
+    function has(map, host, u) { return !!(map[host] && map[host].indexOf(u) >= 0); }
 
     scripts.forEach(function(srcUrl){
       var tr = document.createElement('tr');
       var tdCheck = document.createElement('td');
       var cb = document.createElement('input');
       cb.type = 'checkbox';
-      cb.checked = allowed ? !blockedSet[srcUrl] : !!allowedSet[srcUrl];
-      cb.addEventListener('change', function(){
+      var tdGlobal = document.createElement('td');
+      var gcb = document.createElement('input');
+      gcb.type = 'checkbox';
+      gcb.title = 'Apply globally';
+
+      var blockedHere = has(fineBlocks, pageHost, srcUrl);
+      var blockedGlobal = has(fineBlocks, '*', srcUrl);
+      var allowedHere = has(fineAllows, pageHost, srcUrl);
+      var allowedGlobal = has(fineAllows, '*', srcUrl);
+
+      if (allowed)
+      {
+        gcb.checked = blockedGlobal;
+        cb.checked = !(blockedGlobal || blockedHere);
+      }
+      else
+      {
+        gcb.checked = allowedGlobal;
+        cb.checked = allowedGlobal || allowedHere;
+      }
+
+      function applyFine()
+      {
+        var global = gcb.checked;
         if (allowed)
         {
-          if (cb.checked)
-          {
-            bg.removeFineBlock(srcUrl);
-          }
-          else
-          {
-            bg.addFineBlock(srcUrl);
-          }
+          bg.removeFineBlock(srcUrl, pageHost, false);
+          bg.removeFineBlock(srcUrl, '*', true);
+          if (!cb.checked) bg.addFineBlock(srcUrl, pageHost, global);
         }
         else
         {
-          if (cb.checked)
-          {
-            bg.addFineAllow(srcUrl);
-          }
-          else
-          {
-            bg.removeFineAllow(srcUrl);
-          }
+          bg.removeFineAllow(srcUrl, pageHost, false);
+          bg.removeFineAllow(srcUrl, '*', true);
+          if (cb.checked) bg.addFineAllow(srcUrl, pageHost, global);
         }
+      }
+
+      cb.addEventListener('change', function(){
+        if (cb.checked === allowed)
+        {
+          gcb.checked = false;
+        }
+        applyFine();
       });
+      gcb.addEventListener('change', function(){
+        if (gcb.checked) cb.checked = allowed ? false : true;
+        applyFine();
+      });
+
       tdCheck.appendChild(cb);
+      tdGlobal.appendChild(gcb);
       var tdUrl = document.createElement('td');
       tdUrl.textContent = srcUrl;
       tdUrl.title = srcUrl;
@@ -104,6 +128,7 @@ function set_host_list()
       });
       tdCopy.appendChild(copyBtn);
       tr.appendChild(tdCheck);
+      tr.appendChild(tdGlobal);
       tr.appendChild(tdUrl);
       tr.appendChild(tdCopy);
       tbody.appendChild(tr);

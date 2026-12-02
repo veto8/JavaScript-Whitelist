@@ -18,7 +18,9 @@ run it. Also published on AMO as **Whitelist or Blacklist JavaScript**:
 - Inspect popup (address-bar icon) lists the JavaScript sources and sub-frame
   URLs recorded for the tab and lets you copy any URL. It fine-tunes both ways:
   on an allowed site you can block individual sources, and on a blocked site you
-  can allow individual sources (inline scripts stay blocked).
+  can allow individual sources (inline scripts stay blocked). Fine-tune rules
+  are scoped to the current page host by default; the Global checkbox applies a
+  rule to all sites.
 
 ## Icons
 
@@ -39,10 +41,10 @@ Two icons show the state of the current site:
 - **Domains table** — search, add with wildcard yes/no, toggle wildcard, remove,
   delete all.
 - **Import / Export** — the whole stored list as JSON.
-- **Fine-blocked sources** — URLs blocked from the inspect popup; remove one to
-  unblock it.
+- **Fine-blocked sources** — URLs blocked from the inspect popup, with Scope
+  (`global` or host); remove one to unblock it.
 - **Fine-allowed sources** — URLs allowed from the inspect popup on an otherwise
-  blocked site; remove one to stop allowing it.
+  blocked site, with Scope; remove one to stop allowing it.
 
 Settings are stored with `browser.storage.local`.
 

@@ -54,15 +54,16 @@ h1 {
   vertical-align: top;
 }
 
-#sources-table th:first-child, #sources-table td:first-child {
-  width: 50px;
+#sources-table th:first-child, #sources-table td:first-child,
+#sources-table th:nth-child(2), #sources-table td:nth-child(2) {
+  width: 55px;
   text-align: center;
 }
 
-#sources-table td:nth-child(2) {
+#sources-table td:nth-child(3) {
   word-break: break-all;
   white-space: normal;
-  max-width: 400px;
+  max-width: 380px;
 }
 
 #sources-table th:last-child, #sources-table td:last-child {

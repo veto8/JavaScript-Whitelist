@@ -68,14 +68,64 @@ function get_domain(hostname)
   return lastTwo;
 }
 
+function normalize_fine_map(map, legacy_urls)
+{
+  var out = {};
+  if (map && typeof map === 'object' && !Array.isArray(map))
+  {
+    Object.keys(map).forEach(function(host){
+      var urls = Array.isArray(map[host]) ? map[host].filter(function(u){ return typeof u === 'string' && u; }) : [];
+      if (urls.length)
+      {
+        out[host] = urls.slice();
+      }
+    });
+  }
+  if (Array.isArray(legacy_urls))
+  {
+    legacy_urls.forEach(function(u){
+      if (typeof u !== 'string' || !u) return;
+      if (!out['*']) out['*'] = [];
+      if (out['*'].indexOf(u) < 0) out['*'].push(u);
+    });
+  }
+  return out;
+}
+
+function fine_map_has(map, host, url)
+{
+  if (!url) return false;
+  if (host && map[host] && map[host].indexOf(url) >= 0) return true;
+  if (map['*'] && map['*'].indexOf(url) >= 0) return true;
+  return false;
+}
+
+function fine_map_add(map, host, url)
+{
+  if (!host || !url) return false;
+  if (!map[host]) map[host] = [];
+  if (map[host].indexOf(url) >= 0) return false;
+  map[host].push(url);
+  return true;
+}
+
+function fine_map_remove(map, host, url)
+{
+  if (!host || !url || !map[host]) return false;
+  var idx = map[host].indexOf(url);
+  if (idx < 0) return false;
+  map[host].splice(idx, 1);
+  if (map[host].length === 0) delete map[host];
+  return true;
+}
+
 var main = {
   whitelist: {},
   ready: null,
   hostname: '',
   list_type: 'whitelist',
   fine_blocks: {},
-  fine_blocked_urls: [],
-  fine_allowed_urls: [],
+  fine_allows: {},
   get_whitelist: function()
   {
     let db = browser.storage.local.get();
@@ -94,17 +144,8 @@ var main = {
   {
     main.whitelist = db || {};
     main.list_type = (main.whitelist.list_type === 'blacklist') ? 'blacklist' : 'whitelist';
-    main.fine_blocks = (db && db.fine_blocks && typeof db.fine_blocks === 'object') ? db.fine_blocks : {};
-    if (Array.isArray(db && db.fine_blocked_urls)) {
-      main.fine_blocked_urls = db.fine_blocked_urls.slice();
-    } else {
-      main.fine_blocked_urls = [];
-    }
-    if (Array.isArray(db && db.fine_allowed_urls)) {
-      main.fine_allowed_urls = db.fine_allowed_urls.slice();
-    } else {
-      main.fine_allowed_urls = [];
-    }
+    main.fine_blocks = normalize_fine_map(db && db.fine_blocks, db && db.fine_blocked_urls);
+    main.fine_allows = normalize_fine_map(db && db.fine_allows, db && db.fine_allowed_urls);
     refresh_pages();
     return main.whitelist;
   },
@@ -333,67 +374,73 @@ function record_request(e)
   }
 }
 
-function addFineBlock(url)
+function save_fine_maps()
+{
+  return browser.storage.local.set({fine_blocks: main.fine_blocks, fine_allows: main.fine_allows});
+}
+
+function addFineBlock(url, host, global)
 {
   if (!url) return;
+  host = global ? '*' : (host || '');
+  if (!host) return;
   main.wait_ready().then(function(){
-    if (!main.fine_blocked_urls) main.fine_blocked_urls = [];
-    if (main.fine_blocked_urls.indexOf(url) < 0)
-    {
-      main.fine_blocked_urls.push(url);
-      browser.storage.local.set({fine_blocked_urls: main.fine_blocked_urls});
-    }
+    if (fine_map_add(main.fine_blocks, host, url)) save_fine_maps();
   });
 }
 
-function removeFineBlock(url)
+function removeFineBlock(url, host, global)
 {
   if (!url) return;
+  host = global ? '*' : (host || '');
+  if (!host) return;
   main.wait_ready().then(function(){
-    if (!main.fine_blocked_urls) main.fine_blocked_urls = [];
-    main.fine_blocked_urls = main.fine_blocked_urls.filter(function(u){ return u !== url; });
-    browser.storage.local.set({fine_blocked_urls: main.fine_blocked_urls});
+    if (fine_map_remove(main.fine_blocks, host, url)) save_fine_maps();
   });
 }
 
-function addFineAllow(url)
+function addFineAllow(url, host, global)
 {
   if (!url) return;
+  host = global ? '*' : (host || '');
+  if (!host) return;
   main.wait_ready().then(function(){
-    if (!main.fine_allowed_urls) main.fine_allowed_urls = [];
-    if (main.fine_allowed_urls.indexOf(url) < 0)
-    {
-      main.fine_allowed_urls.push(url);
-      browser.storage.local.set({fine_allowed_urls: main.fine_allowed_urls});
-    }
+    if (fine_map_add(main.fine_allows, host, url)) save_fine_maps();
   });
 }
 
-function removeFineAllow(url)
+function removeFineAllow(url, host, global)
 {
   if (!url) return;
+  host = global ? '*' : (host || '');
+  if (!host) return;
   main.wait_ready().then(function(){
-    if (!main.fine_allowed_urls) main.fine_allowed_urls = [];
-    main.fine_allowed_urls = main.fine_allowed_urls.filter(function(u){ return u !== url; });
-    browser.storage.local.set({fine_allowed_urls: main.fine_allowed_urls});
+    if (fine_map_remove(main.fine_allows, host, url)) save_fine_maps();
   });
 }
 
-function request_document_allowed(details)
+function request_host(details)
 {
   var doc_url = details.documentUrl || details.originUrl || '';
-  if (doc_url && main.fine_allowed_urls && main.fine_allowed_urls.indexOf(doc_url) >= 0)
+  var doc_host = hostname_from_url(doc_url);
+  if (doc_host) return doc_host;
+  if (details.tabId >= 0 && (details.tabId in tabs) && tabs[details.tabId].tab_host)
+  {
+    return tabs[details.tabId].tab_host;
+  }
+  return '';
+}
+
+function request_document_allowed(details, host)
+{
+  var doc_url = details.documentUrl || details.originUrl || '';
+  if (doc_url && fine_map_has(main.fine_allows, host, doc_url))
   {
     return true;
   }
-  var doc_host = hostname_from_url(doc_url);
-  if (doc_host)
+  if (host)
   {
-    return main.is_allowed(doc_host);
-  }
-  if (details.tabId >= 0 && (details.tabId in tabs) && tabs[details.tabId].tab_host)
-  {
-    return main.is_allowed(tabs[details.tabId].tab_host);
+    return main.is_allowed(host);
   }
   return true;
 }
@@ -413,13 +460,14 @@ browser.webRequest.onBeforeRequest.addListener(
     {
       record_request(details);
     }
-    if (main.fine_blocked_urls && main.fine_blocked_urls.indexOf(details.url) >= 0)
+    var host = request_host(details);
+    if (fine_map_has(main.fine_blocks, host, details.url))
     {
       return {cancel: true};
     }
-    if (details.type === 'script' && !request_document_allowed(details))
+    if (details.type === 'script' && !request_document_allowed(details, host))
     {
-      if (!(main.fine_allowed_urls && main.fine_allowed_urls.indexOf(details.url) >= 0))
+      if (!fine_map_has(main.fine_allows, host, details.url))
       {
         return {cancel: true};
       }

@@ -7,7 +7,7 @@ function is_meta_key(k)
 {
   return k === 'list_type' || k === 'auto_reload' ||
     k === 'fine_blocked_urls' || k === 'fine_allowed_urls' ||
-    k === 'show_inspect_icon' || k === 'fine_blocks';
+    k === 'show_inspect_icon' || k === 'fine_blocks' || k === 'fine_allows';
 }
 
 function get_hosts()
@@ -209,6 +209,18 @@ function import_hosts(e)
         {
           clean[k] = o[k] !== false;
         }
+        else if ((k === 'fine_blocks' || k === 'fine_allows') && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]))
+        {
+          var m = {};
+          Object.keys(o[k]).forEach(function(h){
+            if (Array.isArray(o[k][h]))
+            {
+              var arr = o[k][h].filter(function(u){ return typeof u === 'string' && u.length > 0; });
+              if (arr.length) m[h] = arr;
+            }
+          });
+          clean[k] = m;
+        }
         else if (k === 'fine_blocked_urls' && Array.isArray(o[k]))
         {
           clean[k] = o[k].filter(function(u){ return typeof u === 'string' && u.length > 0; });
@@ -301,70 +313,48 @@ function search(e)
 /******************************************
 Fine blocks
 *******************************************/
+function render_fine_map(tbodyId, map, removeFn, rerender)
+{
+  var tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+  Object.keys(map || {}).sort().forEach(function(host){
+    (map[host] || []).forEach(function(url){
+      var tr = document.createElement('tr');
+      var tdH = document.createElement('td');
+      tdH.textContent = host === '*' ? 'global' : host;
+      var tdU = document.createElement('td');
+      tdU.textContent = url;
+      tdU.title = url;
+      var tdA = document.createElement('td');
+      var btn = document.createElement('button');
+      btn.textContent = 'Remove';
+      btn.addEventListener('click', function(){
+        removeFn(url, host, host === '*');
+        setTimeout(function(){
+          browser.storage.local.get().then(function(db){
+            background.main.set_whitelist(db);
+            rerender();
+          });
+        }, 200);
+      });
+      tdA.appendChild(btn);
+      tr.appendChild(tdH);
+      tr.appendChild(tdU);
+      tr.appendChild(tdA);
+      tbody.appendChild(tr);
+    });
+  });
+}
+
 function render_fine_blocks()
 {
-  var tbody = document.getElementById('fine_tbody');
-  if (!tbody) return;
-  while (tbody.firstChild)
-  {
-    tbody.removeChild(tbody.firstChild);
-  }
-  var urls = (background.main && background.main.fine_blocked_urls) ? background.main.fine_blocked_urls : [];
-  urls.forEach(function(url){
-    var tr = document.createElement('tr');
-    var tdU = document.createElement('td');
-    tdU.textContent = url;
-    tdU.title = url;
-    var tdA = document.createElement('td');
-    var btn = document.createElement('button');
-    btn.textContent = 'Remove';
-    btn.addEventListener('click', function(){
-      background.removeFineBlock(url);
-      setTimeout(function(){
-        browser.storage.local.get().then(function(db){
-          background.main.set_whitelist(db);
-          render_fine_blocks();
-        });
-      }, 200);
-    });
-    tdA.appendChild(btn);
-    tr.appendChild(tdU);
-    tr.appendChild(tdA);
-    tbody.appendChild(tr);
-  });
+  render_fine_map('fine_tbody', background.main && background.main.fine_blocks, background.removeFineBlock, render_fine_blocks);
 }
 
 function render_fine_allows()
 {
-  var tbody = document.getElementById('fine_allow_tbody');
-  if (!tbody) return;
-  while (tbody.firstChild)
-  {
-    tbody.removeChild(tbody.firstChild);
-  }
-  var urls = (background.main && background.main.fine_allowed_urls) ? background.main.fine_allowed_urls : [];
-  urls.forEach(function(url){
-    var tr = document.createElement('tr');
-    var tdU = document.createElement('td');
-    tdU.textContent = url;
-    tdU.title = url;
-    var tdA = document.createElement('td');
-    var btn = document.createElement('button');
-    btn.textContent = 'Remove';
-    btn.addEventListener('click', function(){
-      background.removeFineAllow(url);
-      setTimeout(function(){
-        browser.storage.local.get().then(function(db){
-          background.main.set_whitelist(db);
-          render_fine_allows();
-        });
-      }, 200);
-    });
-    tdA.appendChild(btn);
-    tr.appendChild(tdU);
-    tr.appendChild(tdA);
-    tbody.appendChild(tr);
-  });
+  render_fine_map('fine_allow_tbody', background.main && background.main.fine_allows, background.removeFineAllow, render_fine_allows);
 }
 function event_list_type(e)
 {

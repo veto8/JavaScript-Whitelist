@@ -12,4 +12,4 @@ if ! command -v web-ext >/dev/null 2>&1; then
 fi
 
 printf "Starting web-ext run --source-dir . (Ctrl+C to stop)\n"
-exec web-ext run --source-dir .
+exec web-ext run --source-dir . --start-url https://javascript-whitelist.myridia.com/test.html
